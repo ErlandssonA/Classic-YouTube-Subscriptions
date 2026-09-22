@@ -1,0 +1,21 @@
+/* Hide sections / items marked by the content script */
+[data-cys-hide] {
+  display: none !important;
+}
+
+/* Extra CSS safety nets on the subscriptions page while active */
+html[data-cys-active][data-cys-hide-shorts]
+  ytd-browse[page-subtype="subscriptions"]
+  ytd-rich-shelf-renderer[is-shorts],
+html[data-cys-active][data-cys-hide-shorts]
+  ytd-browse[page-subtype="subscriptions"]
+  ytm-rich-shelf-renderer[is-shorts] {
+  display: none !important;
+}
+
+/* Hide empty shelf chrome after content is gone */
+html[data-cys-active]
+  ytd-browse[page-subtype="subscriptions"]
+  ytd-rich-section-renderer:has([data-cys-hide]) {
+  display: none !important;
+}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Classic YouTube Subscriptions</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Classic Subscriptions</h1>
+      <p>Newest first. No algorithmic junk.</p>
+    </header>
+
+    <form id="settings">
+      <label class="row">
+        <input type="checkbox" id="hideMostRelevant" />
+        <span>Hide “Most relevant”</span>
+      </label>
+      <label class="row">
+        <input type="checkbox" id="hideShorts" />
+        <span>Hide Shorts shelves</span>
+      </label>
+      <label class="row">
+        <input type="checkbox" id="hideIndividualShorts" />
+        <span>Hide Shorts mixed into the feed</span>
+      </label>
+      <label class="row">
+        <input type="checkbox" id="hideExploreTopics" />
+        <span>Hide “Explore more topics”</span>
+      </label>
+    </form>
+
+    <footer>
+      Opens on
+      <a
+        href="https://www.youtube.com/feed/subscriptions"
+        target="_blank"
+        rel="noopener"
+        >Subscriptions</a
+      >
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
