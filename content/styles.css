@@ -8,7 +8,7 @@ html[data-cys-active][data-cys-hide-shorts]
   ytd-browse[page-subtype="subscriptions"]
   ytd-rich-shelf-renderer[is-shorts],
 html[data-cys-active][data-cys-hide-shorts]
-  ytd-browse[page-subtype="subscriptions"]
+  ytm-browse
   ytm-rich-shelf-renderer[is-shorts] {
   display: none !important;
 }

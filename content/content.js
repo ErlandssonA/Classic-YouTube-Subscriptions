@@ -46,10 +46,14 @@
     "最新",
     "neueste",
     "récents",
+    "récentes",
     "recientes",
     "recenti",
     "recentes",
     "последние",
+    "najnowsze",
+    "nyeste",
+    "nieuwste",
   ];
 
   let settings = { ...DEFAULTS };
@@ -167,7 +171,9 @@
 
     if (settings.hideShorts) {
       root
-        .querySelectorAll("ytd-reel-shelf-renderer, [is-shorts]")
+        .querySelectorAll(
+          "ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts], ytm-rich-shelf-renderer[is-shorts]",
+        )
         .forEach((el) => {
           const section = sectionOf(el, latest);
           if (section) hide.add(section);
