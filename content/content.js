@@ -68,60 +68,51 @@
     return list.some((t) => n === t || n.includes(t));
   }
 
-  function getSectionTitle(section) {
-    const selectors = [
-      "yt-shelf-header-layout h2",
-      "ytd-rich-shelf-renderer #title",
-      "#title-text",
-      "#title",
-      "h2 span",
-      "span#title",
-    ];
-    for (const sel of selectors) {
-      const els = section.querySelectorAll(sel);
-      for (const el of els) {
-        const text = (el.textContent || "").trim();
-        if (text) return text;
+  // Outer wrapper first, then the shelf itself, so empty wrappers don't linger.
+  const SECTION_SELS = [
+    "ytd-rich-section-renderer, ytm-rich-section-renderer",
+    "ytd-rich-shelf-renderer, ytm-rich-shelf-renderer, ytd-reel-shelf-renderer, ytd-shelf-renderer",
+  ];
+  const ITEM_SEL =
+    "ytd-rich-item-renderer, ytm-rich-item-renderer, yt-lockup-view-model";
+
+  // Nearest known section around el that doesn't also hold the "Latest" block.
+  function sectionOf(el, latest) {
+    for (const sel of SECTION_SELS) {
+      const section = el.closest(sel);
+      if (section && !latest.some((l) => section.contains(l))) return section;
+    }
+    return null;
+  }
+
+  // Short text nodes on the page (shelf titles), skipping video cards so a
+  // video title never counts. Works whatever markup YouTube uses for headers.
+  function findTitles(root, candidates) {
+    const titles = [];
+    const walker = document.createTreeWalker(
+      root,
+      NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+      {
+        acceptNode: (n) =>
+          n.nodeType === Node.TEXT_NODE
+            ? NodeFilter.FILTER_ACCEPT
+            : n.matches(ITEM_SEL)
+              ? NodeFilter.FILTER_REJECT
+              : NodeFilter.FILTER_SKIP,
+      },
+    );
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = normalize(n.data);
+      if (
+        text &&
+        text.length <= 40 &&
+        n.parentElement &&
+        matchesAny(text, candidates)
+      ) {
+        titles.push({ el: n.parentElement, text });
       }
     }
-    return "";
-  }
-
-  function isShortsShelf(section) {
-    if (
-      section.querySelector("ytd-rich-shelf-renderer[is-shorts], [is-shorts]")
-    ) {
-      return true;
-    }
-    if (
-      section.matches?.(
-        "ytd-rich-shelf-renderer[is-shorts], ytm-rich-shelf-renderer[is-shorts]",
-      )
-    ) {
-      return true;
-    }
-    return matchesAny(getSectionTitle(section), SHORTS_TITLES);
-  }
-
-  function shouldHideSection(section) {
-    if (!isSubsPage()) return false;
-
-    const title = getSectionTitle(section);
-
-    // Never hide the chronological "Latest" block.
-    if (matchesAny(title, LATEST_TITLES)) return false;
-
-    if (settings.hideShorts && isShortsShelf(section)) return true;
-
-    if (settings.hideMostRelevant && matchesAny(title, MOST_RELEVANT)) {
-      return true;
-    }
-
-    if (settings.hideExploreTopics && matchesAny(title, EXPLORE_TOPICS)) {
-      return true;
-    }
-
-    return false;
+    return titles;
   }
 
   function isShortsItem(item) {
@@ -150,41 +141,66 @@
     html.toggleAttribute("data-cys-hide-shorts", !!settings.hideShorts);
   }
 
+  function collectHidden(hide) {
+    const root =
+      document.querySelector("ytd-browse[page-subtype='subscriptions']") ||
+      document.querySelector("ytd-page-manager, ytm-browse") ||
+      document.body;
+    if (!root) return;
+
+    const junk = [
+      ...(settings.hideMostRelevant ? MOST_RELEVANT : []),
+      ...(settings.hideShorts ? SHORTS_TITLES : []),
+      ...(settings.hideExploreTopics ? EXPLORE_TOPICS : []),
+    ];
+    const titles = findTitles(root, [...LATEST_TITLES, ...junk]);
+    // Never hide the chronological "Latest" block.
+    const latest = titles
+      .filter((t) => matchesAny(t.text, LATEST_TITLES))
+      .map((t) => t.el);
+
+    for (const { el, text } of titles) {
+      if (!matchesAny(text, junk) || matchesAny(text, LATEST_TITLES)) continue;
+      const section = sectionOf(el, latest);
+      if (section) hide.add(section);
+    }
+
+    if (settings.hideShorts) {
+      root
+        .querySelectorAll("ytd-reel-shelf-renderer, [is-shorts]")
+        .forEach((el) => {
+          const section = sectionOf(el, latest);
+          if (section) hide.add(section);
+        });
+    }
+
+    if (settings.hideIndividualShorts) {
+      root
+        .querySelectorAll("ytd-rich-item-renderer, ytm-rich-item-renderer")
+        .forEach((item) => {
+          // Items inside a shelf are handled with their shelf.
+          if (item.closest(SECTION_SELS[1])) return;
+          if (isShortsItem(item)) hide.add(item);
+        });
+    }
+  }
+
   function cleanFeed() {
     applyHtmlFlags();
-    if (!isSubsPage()) return;
 
-    try {
-      const sections = document.querySelectorAll(
-        "ytd-rich-section-renderer, ytd-reel-shelf-renderer, ytm-rich-section-renderer, ytm-rich-shelf-renderer",
-      );
-      sections.forEach((section) => {
-        section.toggleAttribute(HIDE_ATTR, shouldHideSection(section));
-      });
-
-      if (settings.hideIndividualShorts) {
-        const items = document.querySelectorAll(
-          "ytd-browse[page-subtype='subscriptions'] ytd-rich-item-renderer, ytd-browse[page-subtype='subscriptions'] ytm-rich-item-renderer",
-        );
-        items.forEach((item) => {
-          // Don't touch items that live inside a shelf we're already handling.
-          if (
-            item.closest("ytd-rich-shelf-renderer, ytm-rich-shelf-renderer")
-          ) {
-            return;
-          }
-          item.toggleAttribute(HIDE_ATTR, isShortsItem(item));
-        });
-      } else {
-        document
-          .querySelectorAll(
-            `ytd-rich-item-renderer[${HIDE_ATTR}], ytm-rich-item-renderer[${HIDE_ATTR}]`,
-          )
-          .forEach((el) => el.removeAttribute(HIDE_ATTR));
+    const hide = new Set();
+    if (isSubsPage()) {
+      try {
+        collectHidden(hide);
+      } catch (_) {
+        // YouTube DOM churn - ignore transient query errors.
       }
-    } catch (_) {
-      // YouTube DOM churn — ignore transient query errors.
     }
+
+    document.querySelectorAll(`[${HIDE_ATTR}]`).forEach((el) => {
+      if (!hide.has(el)) el.removeAttribute(HIDE_ATTR);
+    });
+    hide.forEach((el) => el.setAttribute(HIDE_ATTR, ""));
   }
 
   function debounce(fn, ms) {

@@ -12,10 +12,3 @@ html[data-cys-active][data-cys-hide-shorts]
   ytm-rich-shelf-renderer[is-shorts] {
   display: none !important;
 }
-
-/* Hide empty shelf chrome after content is gone */
-html[data-cys-active]
-  ytd-browse[page-subtype="subscriptions"]
-  ytd-rich-section-renderer:has([data-cys-hide]) {
-  display: none !important;
-}
